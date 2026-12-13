@@ -7,5 +7,8 @@
     "start": "node server.mjs",
     "test": "node test.mjs",
     "verify:live": "node verify-live.mjs"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
   }
 }

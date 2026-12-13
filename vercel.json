@@ -1,0 +1,94 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "api/mabda.mjs",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "index.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "app.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "manifest.webmanifest",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "icon.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "copper.jpg",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "font.woff2",
+      "use": "@vercel/static"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+      },
+      "continue": true
+    },
+    {
+      "src": "/app/",
+      "status": 308,
+      "headers": {
+        "Location": "/app"
+      }
+    },
+    {
+      "src": "/index.html",
+      "status": 308,
+      "headers": {
+        "Location": "/"
+      }
+    },
+    {
+      "src": "/health",
+      "dest": "/api/mabda.mjs"
+    },
+    {
+      "src": "/api",
+      "dest": "/api/mabda.mjs"
+    },
+    {
+      "src": "/(?:app)?",
+      "dest": "/index.html"
+    },
+    {
+      "src": "/app\\.js",
+      "dest": "/app.js"
+    },
+    {
+      "src": "/manifest\\.webmanifest",
+      "dest": "/manifest.webmanifest"
+    },
+    {
+      "src": "/icon\\.png",
+      "dest": "/icon.png"
+    },
+    {
+      "src": "/copper\\.jpg",
+      "dest": "/copper.jpg"
+    },
+    {
+      "src": "/font\\.woff2",
+      "dest": "/font.woff2"
+    },
+    {
+      "src": "/favicon.ico",
+      "dest": "/icon.png"
+    }
+  ]
+}
