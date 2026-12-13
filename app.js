@@ -53,7 +53,7 @@ async function apply(op,fields={},page='home'){
  busy=true
  try{
  const d=await request(op,fields)
- if(['login','register','logout'].includes(op)){location.href=location.pathname+(op==='logout'?'':'#account');location.reload();return}
+ if(['login','register','logout'].includes(op)){history.replaceState(null,'',location.pathname+(op==='logout'?'':'#account'));location.reload();return}
  refresh(d)
  if(op==='order')show('سفارش آزمایشی ثبت شد',balances()+primary('مشاهده سفارش‌ها',"panel('orders')"))
  else panel(page)
