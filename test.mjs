@@ -39,6 +39,14 @@ try{
  await u('ticket',{message:'test'})
  await a('reply',{id:1,reply:'ok'})
  assert.equal((await u('state')).tickets[0].reply,'ok')
+ await a('market',{buy:4000,sell:3800,stock:99900000,oldStock:99900000})
+ await u('order',{...buy,weight:1500,cost:6000,nonce:randomUUID()})
+ const partial=await u('order',{kind:'sell',weight:1000,cost:-3800,nonce:randomUUID()})
+ assert.equal(partial.holdings.basis,2000)
+ assert.equal(partial.holdings.profit,-100)
+ const closed=await u('order',{kind:'sell',weight:500,cost:-1900,nonce:randomUUID()})
+ assert.equal(closed.holdings.realized,-7400)
+ assert.equal(closed.user.mg,0)
  const m=(await a('state')).market
  await a('market',{...m,oldStock:m.stock,paused:true})
  await u('order',{...buy,nonce:randomUUID()},false)
@@ -46,3 +54,6 @@ try{
  assert.equal((await u('state')).user,undefined)
  console.log('PASS')
 }finally{server.kill()}
+import {holdings} from './holdings.mjs'
+const result=holdings([{kind:'sell',weight:1500,cost:-6000},{kind:'buy',weight:2000,cost:7000,created:2},{kind:'buy',weight:1000,cost:3000,created:1}],4100)
+assert.deepEqual(result,{basis:5250,average:3500,since:2,value:6150,profit:900,realized:1250})

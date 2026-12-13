@@ -10,7 +10,7 @@ function sync(byMoney=false){
  $('rate').textContent='هر گرم '+cash(price())
 }
 w.oninput=()=>sync();a.oninput=()=>sync(true)
-function mode(i){sell=i;[...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j));$('submitOrder').textContent=i?'فروش مس':'خرید مس';sync()}
+function mode(i){sell=i;fractions();[...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j));$('submitOrder').textContent=i?'فروش مس':'خرید مس';sync()}
 function show(t,html){$('err').textContent='';$('title').textContent=t;$('bodyPanel').innerHTML=html;$('modal').showModal()}
 function row(k,v){return '<div class="row"><small>'+k+'</small><b>'+v+'</b></div>'}
 const periods=['۲۴ ساعت','یک هفته','یک ماه','سه ماه']
@@ -42,7 +42,7 @@ function refresh(d){
  data=d
  $('current').textContent=fmt(priceBuy())
  $('cards').innerHTML=[100,250,500,1000].map(g=>'<article><img src="copper.jpg" alt="شمش نمونه"><h3>شمش مس '+fmt(g)+' گرمی</h3>'+cash(g*priceBuy()+130000)+primary('انتخاب شمش','choose('+g+')')+'</article>').join('')
- sync();graph(0)
+ sync();graph(0);dashboard();fractions()
  $('submitOrder').disabled=!!data.market.paused
  if(data.market.paused)$('notice').textContent='معاملات موقتاً بسته است'
 }
@@ -53,9 +53,9 @@ async function apply(op,fields={},page='home'){
  busy=true
  try{
  const d=await request(op,fields)
- if(['login','register','logout'].includes(op)){history.replaceState(null,'',location.pathname+(op==='logout'?'':'#account'));location.reload();return}
+ if(['login','register','logout'].includes(op)){location.replace(op==='logout'?'/':'/app#account');if(location.pathname==='/app'&&op!=='logout')location.reload();return}
  refresh(d)
- if(op==='order')show('سفارش آزمایشی ثبت شد',balances()+primary('مشاهده سفارش‌ها',"panel('orders')"))
+ if(op==='order')show('سفارش آزمایشی ثبت شد',balances()+primary('مشاهده دارایی',"location.href='/app';$('modal').close();scrollTo(0,0)")+primary('مشاهده سفارش‌ها',"panel('orders')"))
  else panel(page)
  }catch(e){error(e.message)}finally{busy=false}
 }
@@ -76,7 +76,7 @@ function panel(tab='home'){
  if(admin){
  const active=data.orders.filter(o=>o.status!=='cancelled')
  html+=row('مشتریان',fmt(data.users.length))+row('مس کاربران به گرم',fmt(data.users.reduce((s,u)=>s+u.mg,0)/1000))+row('موجودی آزاد به گرم',fmt(m.stock/1000))+row('در انتظار ارسال',fmt(active.filter(o=>o.status==='pending').length))+row('خالص سفارش‌ها',cash(active.reduce((s,o)=>s+o.cost,0)))+button('خروجی سفارش‌ها','csv()')
- }else html+=balances()+primary('خرید و فروش',"go('market')")+primary('تبدیل به شمش',"go('shop')")
+ }else html+=primary('داشبورد دارایی',"location.href='/app';$('modal').close();scrollTo(0,0)")+balances()+primary('خرید و فروش',"go('market')")+primary('تبدیل به شمش',"go('shop')")
  }
  if(tab==='orders')html+=data.orders.map(o=>'<section>'+row('#'+o.id+' · '+o.name,names[o.status])+row(names[o.kind]+' '+fmt(o.weight/1000)+' گرم',cash(Math.abs(o.cost)))+'<small>'+date(o.created)+'</small><p>'+esc(o.address)+' '+esc(o.tracking)+'</p>'+(o.status==='pending'?button('لغو و بازگشت موجودی',"apply('cancel',{id:"+o.id+"},'orders')")+(admin?input('track'+o.id,'کد مرسوله آزمایشی')+primary('ثبت ارسال',"apply('ship',{id:"+o.id+",tracking:value('track"+o.id+"')},'orders')"):''):'')+'</section>').join('')||'<p>هنوز سفارشی ندارید.</p>'
  if(tab==='tickets'){
@@ -105,10 +105,75 @@ function review(kind,weight){
  if(data.market.paused)return show('بازار بسته است','بعداً امتحان کنید.')
  const bar=kind==='convert'||kind==='bar'
  const cost=kind==='sell'?-Math.round(weight*data.market.sell/1000):(kind==='convert'?0:Math.round(weight*priceBuy()/1000))+(bar?130000:0)
+ if(kind==='sell'&&weight>data.user.mg)return error('موجودی مس کافی نیست')
+ if(cost>data.user.money)return error('اعتبار کافی نیست')
  draft={kind,weight,cost,nonce:crypto.randomUUID()}
- show('بررسی سفارش',row(names[kind],fmt(weight/1000)+' گرم')+(bar?row('ساخت و ارسال',cash(130000))+input('address','نشانی فرضی تحویل، حداقل ۵ حرف'):'')+row(cost<0?'واریز':'پرداخت کل',cash(Math.abs(cost)))+balances()+primary('تأیید سفارش آزمایشی','submitDraft()'))
+ show('بررسی سفارش',row(names[kind],fmt(weight/1000)+' گرم')+row('نرخ هر گرم',cash(kind==='sell'?data.market.sell:priceBuy()))+(bar?row('ساخت و ارسال',cash(130000))+input('address','نشانی فرضی تحویل، حداقل ۵ حرف'):'')+row(cost<0?'واریز':'پرداخت کل',cash(Math.abs(cost)))+balances()+row('مس پس از معامله',fmt((data.user.mg+(kind==='buy'?weight:kind==='bar'?0:-weight))/1000)+' گرم')+row('اعتبار پس از معامله',cash(data.user.money-cost))+primary('تأیید سفارش آزمایشی','submitDraft()'))
 }
 function submitDraft(){apply('order',{...draft,address:$('address')?.value})}
-function trade(){const mg=Math.round(num(w.value)*1000);if(!Number.isSafeInteger(mg)||mg<1000)return error('حداقل یک گرم وارد کنید');review(sell?'sell':'buy',mg)}
+function trade(){const mg=Math.round(num(w.value)*1000);if(!Number.isSafeInteger(mg)||(mg<1000&&!(sell&&mg>0&&mg===data.user?.mg)))return error('حداقل یک گرم وارد کنید');review(sell?'sell':'buy',mg)}
 function choose(g){show('شمش '+fmt(g)+' گرمی',row('قیمت مس',cash(g*priceBuy()))+row('ساخت و ارسال',cash(130000))+primary('خرید مستقیم',"review('bar',"+g*1000+")")+primary('تبدیل از موجودی مس',"review('convert',"+g*1000+")"))}
-request('state').then(d=>{refresh(d);if(location.hash==='#account')panel()}).catch(()=>error('ارتباط با سرور برقرار نشد'))
+const inApp=location.pathname==='/app'
+if(inApp)document.body.classList.add('app')
+function openAccount(){
+ if(!inApp&&data?.user&&!data.user.admin)location.href='/app'
+ else panel()
+}
+function fractions(){
+ $('fractions').innerHTML=sell&&data?.user?.mg?[25,50,75,100].map(n=>button(n===100?'همه':fmt(n)+'٪','portion('+n+')','')).join(''):''
+}
+function portion(percent){
+ w.value=fmt(Math.floor(data.user.mg*percent/100)/1000)
+ sync()
+}
+function startTrade(side){
+ mode(side)
+ if(side)portion(100)
+ else{w.value='';sync()}
+ $('market').scrollIntoView()
+ w.focus({preventScroll:true})
+}
+function dashboard(){
+ if(!inApp)return
+ const h=data.holdings,u=data.user,m=data.market
+ if(!h){
+ $('portfolio').innerHTML='<article><h2>اپلیکیشن مبدا</h2>'+primary(u?'مدیریت بازار':'ورود یا ثبت‌نام','panel()')+'</article>'
+ return
+ }
+ const metric=(label,v,color='')=>'<article><small>'+label+'</small><b class="'+color+'">'+v+'</b></article>'
+ const pnl=(label,n)=>metric(label,'<bdi>'+(n>0?'+':'')+fmt(n)+'</bdi> تومان',n<0?'negative':'positive')
+ const percent=h.basis?' ('+fmt(Math.round(10000*h.profit/h.basis)/100)+'٪)':''
+ const age=h.since?fmt(Math.floor((Date.now()-h.since)/86400000))+' روز':'—'
+ $('portfolio').innerHTML=`
+ <div id="holdHeader" class="row"><h2>دارایی من</h2><button onclick="updatePortfolio()">↻ نرخ آزمایشی · ${new Date().toLocaleTimeString('fa-IR')}</button></div>
+ <div class="hold"><small>ارزش فروش مس من</small><strong>${cash(h.value)}</strong>
+ <b>${fmt(u.mg/1000)} گرم مس</b>
+ <div class="flex">${button('خرید مس','startTrade(0)','btn')}${u.mg?button('فروش مس','startTrade(1)'):''}</div></div>
+ <div class="stats">
+ ${metric('نرخ خرید هر گرم',cash(m.buy))}${metric('نرخ فروش هر گرم',cash(m.sell))}
+ ${pnl('سود و زیان باز'+percent,h.profit)}${metric('اعتبار آزمایشی',cash(u.money))}
+ </div>
+ <details><summary>جزئیات نگهداری و بازده</summary>
+ <div class="stats">${metric('بهای خرید موجودی',cash(h.basis))}${metric('میانگین خرید هر گرم',cash(h.average))}${metric('قدمت قدیمی‌ترین خرید باقی‌مانده',age)}${pnl('سود و زیان فروش‌های قبلی',h.realized)}</div>
+ <p>در محاسبه، مس قدیمی‌تر ابتدا فروخته یا تبدیل به شمش می‌شود. سفارش‌های لغوشده در محاسبه لحاظ نمی‌شوند. ارزش موجودی بر اساس نرخ فروش به مبداست. اعتبار و قیمت‌ها آزمایشی‌اند.</p></details>
+ <div class="row">${button('تاریخچه معاملات',"panel('orders')")}${button('دریافت شمش',"go('shop')")}</div>`
+}
+async function updatePortfolio(){
+ if(busy||$('modal').open||document.hidden)return
+ try{
+ const previous=data
+ const d=await request('state')
+ if(previous!==data||busy||$('modal').open)return
+ if(!d.user||d.user.id!==previous.user.id){location.reload();return}
+ if(JSON.stringify(previous.market)!==JSON.stringify(d.market)||previous.user.mg!==d.user.mg||previous.user.money!==d.user.money)refresh(d)
+ else{
+ data=d
+ $('holdHeader').querySelector('button').textContent='↻ نرخ آزمایشی · '+new Date().toLocaleTimeString('fa-IR')
+ }
+ }catch{$('holdHeader').querySelector('button').textContent='نرخ قدیمی · تلاش مجدد'}
+}
+request('state').then(d=>{
+ refresh(d)
+ if(inApp&&d.holdings)setInterval(updatePortfolio,15000)
+ else if(inApp||location.hash==='#account')panel()
+}).catch(e=>{console.error(e);$('portfolio').innerHTML=primary('اتصال مجدد','location.reload()')})

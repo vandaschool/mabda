@@ -6,13 +6,33 @@
 
 dialog{width:min(610px,95%);overflow-wrap:anywhere;max-height:90dvh}dialog input,textarea{padding:10px;width:100%;border:1px solid #ccc;border-radius:9px;font:inherit}dialog .tabs{flex-wrap:wrap}dialog .row{flex-wrap:wrap}dialog button{color:#934415}dialog section{margin:14px 0;padding:14px;background:#faf7f5;border-radius:14px}dialog input[type=checkbox]{width:auto}#err{color:#ad3521;position:sticky;bottom:0;background:white}dialog hr{border:0;border-bottom:1px solid #ddd}footer{flex-wrap:wrap}
 </style>
-<header><nav><a class="logo" href="#"><svg width="43" height="40" viewBox="0 0 44 38" fill="#eea471"><path d="M0 34 17 4l5 9-12 21zm14 0L30 6l14 28H34l-5-11-6 11z"/></svg>مبدا</a>
-<div class="flex"><a href="#market">خرید و فروش مس</a><a href="#shop">فروشگاه شمش</a><a href="#chart">نمودار قیمت</a><a href="#faq">سوالات متداول</a></div>
-<button class="line" onclick="panel()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 6 0 0 1 16 0v3"/></svg>حساب من</button></nav>
+<style>
+#portfolio{padding:24px 0 0;margin:0}
+#portfolio:empty{display:none}
+.hold{background:linear-gradient(95deg,#12121220,#141414 55%),url(/copper.jpg) left center/53% auto no-repeat #141414;color:white;padding:28px 34px;border-radius:22px}
+.hold small{color:#f4c098}.hold strong{font-size:36px;display:block;margin:6px 0}
+.hold b{font-size:21px}.hold .flex{margin-top:20px;gap:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.stats article{padding:16px;border-radius:15px}.stats b{display:block;margin-top:6px;font-size:17px}
+.positive{color:#107657}.negative{color:#ad3829}
+#fractions{display:flex;gap:6px;margin-top:12px}
+#fractions button{flex:1;background:#f8eee7;color:#85421b;border-radius:8px;padding:8px 0}
+#fractions:empty{display:none}
+#holdHeader{margin-bottom:14px}#holdHeader button{font-size:13px;color:#934415}
+.app .hero,.app nav .flex{display:none}.app main{padding-top:0}
+.app #market{margin:18px 0}.app #portfolio:empty~*{display:none}
+.app nav{height:68px}.app #market>article{align-self:start}
+.app .logo{font-size:25px}.app .logo svg{width:34px}
+@media(max-width:800px){.stats{grid-template-columns:1fr 1fr}.stats article{padding:12px}.stats b{font-size:15px}.hold{padding:20px;background-size:cover;background-image:linear-gradient(90deg,#1212128a,#141414ee 74%),url(/copper.jpg)}.hold strong{font-size:28px}.hold .flex>*{flex:1}#portfolio{padding-top:16px}}
+</style>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.png"><meta name="theme-color" content="#171819">
+<header><nav><a class="logo" href="/"><svg width="43" height="40" viewBox="0 0 44 38" fill="#eea471"><path d="M0 34 17 4l5 9-12 21zm14 0L30 6l14 28H34l-5-11-6 11z"/></svg>مبدا</a>
+<div class="flex"><a href="/app">دارایی من</a><a href="#market">خرید و فروش مس</a><a href="#shop">فروشگاه شمش</a><a href="#chart">نمودار قیمت</a><a href="#faq">سوالات متداول</a></div>
+<button class="line" onclick="openAccount()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 6 0 0 1 16 0v3"/></svg>حساب من</button></nav>
 <div class="hero"><div><div class="label">بازار مس مبدا • نسخه آزمایشی</div><h1>سرمایه‌گذاری در مس<br><em>از یک گرم تا شمش</em></h1><p>مس رو گرمی بخر، توی حسابت نگه دار و شمش تحویل بگیر.</p><div class="flex"><a class="btn" href="#market">شروع خرید مس　←</a><a class="line" href="#shop">مشاهده شمش‌ها</a></div></div></div></header>
-<main><section id="market"><article><div class="tabs" id="modes"><button class="active" onclick="mode(0)">خرید مس</button><button onclick="mode(1)">فروش مس</button></div>
+<main><div id="portfolio"></div><section id="market"><article><div class="tabs" id="modes"><button class="active" onclick="mode(0)">خرید مس</button><button onclick="mode(1)">فروش مس</button></div>
 <label for="weight">وزن مس</label><div class="field"><input id="weight" inputmode="decimal" value="۱۰۰">گرم</div>
-<label for="amount">مبلغ معامله</label><div class="field"><input id="amount" inputmode="numeric">تومان</div>
+<div id="fractions"></div><label for="amount">مبلغ معامله</label><div class="field"><input id="amount" inputmode="numeric">تومان</div>
 <br><div class="row"><small id="rate"></small><small>آزمایشی</small></div><button id="submitOrder" class="btn wide" onclick="trade()">خرید مس</button><div id="notice" role="alert"></div></article>
 <article id="chart"><div class="row"><h2>نمودار قیمت مس</h2><small>هر گرم مس • نمودار شبیه‌سازی‌شده</small></div><div class="price"><span id="current"></span> <small>تومان</small> <span class="up" id="change"></span></div>
 <div class="tabs" id="ranges"></div><svg id="plot" viewBox="0 0 600 196"></svg><div class="row"><small>اکنون</small><small id="ago"></small></div></article></section>

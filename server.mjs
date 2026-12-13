@@ -1,3 +1,4 @@
+import {holdings} from './holdings.mjs'
 import http from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
 import {randomBytes, scrypt, timingSafeEqual,createHash} from 'node:crypto'
@@ -23,7 +24,7 @@ const derive=async(p,s)=>s+':'+(await promisify(scrypt)(p,s,64)).toString('hex')
 const check=(v,msg='درخواست نامعتبر است')=>{if(!v)throw new RangeError(msg)}
 const equal=(a,b)=>timingSafeEqual(Buffer.from(hash(a)),Buffer.from(hash(b)))
 const market=()=>get('SELECT * FROM market')
-const files={'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript'],'/copper.jpg':['copper.jpg','image/jpeg'],'/font.woff2':['font.woff2','font/woff2']}
+const files={'/app':['index.html','text/html; charset=utf-8'],'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/icon.png':['icon.png','image/png'],'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript'],'/copper.jpg':['copper.jpg','image/jpeg'],'/font.woff2':['font.woff2','font/woff2']}
 const limits=new Map()
 setInterval(()=>{limits.clear();run('DELETE FROM sessions WHERE expires<?',Date.now())},60000).unref()
 function state(user){
@@ -33,6 +34,7 @@ function state(user){
  const where=user.admin?'':' WHERE uid=?'
  data[table]=all('SELECT t.*,users.name FROM '+table+' t JOIN users ON t.uid=users.id'+where+' ORDER BY t.id DESC',...user.admin?[]:[user.id])
  }
+ if(!user.admin)data.holdings=holdings(data.orders,data.market.sell)
  if(user.admin){
  data.users=all('SELECT id,name,money,mg,blocked FROM users WHERE admin=0')
  data.audit=all('SELECT * FROM audit ORDER BY id DESC LIMIT 50')
@@ -51,7 +53,7 @@ function mutate(op,b,u){
  const {kind,weight,nonce}=b
  check(typeof nonce==='string'&&/^[a-f0-9-]{36}$/.test(nonce))
  if(get('SELECT id FROM orders WHERE uid=? AND nonce=?',u.id,nonce))return
- check(['buy','sell','bar','convert'].includes(kind)&&Number.isSafeInteger(weight)&&weight>=1000&&weight<=100000000)
+ check(['buy','sell','bar','convert'].includes(kind)&&Number.isSafeInteger(weight)&&(weight>=1000||(kind==='sell'&&weight===u.mg&&weight>0))&&weight<=100000000)
  const bar=['bar','convert'].includes(kind)
  if(bar)check([100000,250000,500000,1000000].includes(weight)&&typeof b.address==='string'&&b.address.trim().length>=5&&b.address.length<=200,'نشانی نمونه را وارد کنید')
  const cost=kind==='sell'?-Math.round(weight*m.sell/1000):(kind==='convert'?0:Math.round(weight*m.buy/1000))+(bar?130000:0)
