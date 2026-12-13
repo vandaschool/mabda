@@ -60,6 +60,7 @@ async function apply(op,fields={},page='home'){
  }catch(e){error(e.message)}finally{busy=false}
 }
 function auth(reg=false){
+ if(!window.isSecureContext)return show('اتصال امن برقرار نیست','<p>ورود و ثبت‌نام فقط از طریق HTTPS امکان‌پذیر است. اطلاعات خود را اینجا وارد نکنید.</p>')
  show(reg?'ساخت حساب آزمایشی':'ورود به مبدا','<p>فقط از اطلاعات ساختگی استفاده کنید.</p><form id="auth">'+input('username','نام کاربری انگلیسی کوچک')+input('password','رمز عبور حداقل ۱۲ کاراکتر','','password')+(reg?input('invite','کد دعوت','','password'):'')+'<button class="btn wide">'+(reg?'ثبت‌نام':'ورود')+'</button></form><br>'+button(reg?'قبلاً ثبت‌نام کرده‌ام':'ساخت حساب با کد دعوت','auth('+!reg+')'))
  $('auth').onsubmit=e=>{e.preventDefault();apply(reg?'register':'login',{name:value('username').trim(),pass:value('password'),invite:$('invite')?.value})}
 }

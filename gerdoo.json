@@ -1,0 +1,9 @@
+{
+  "name": "mabda",
+  "dockerfile": "Dockerfile",
+  "build_context": ".",
+  "port": 3000,
+  "health_path": "/health",
+  "volumes": ["/data"],
+  "env_required": ["ADMIN_PASSWORD", "INVITE_CODE"]
+}

@@ -8,6 +8,7 @@ const env=process.env, dir=env.DATA_DIR||'./data'
 mkdirSync(dir,{recursive:true})
 const db=new DatabaseSync(dir+'/market.db')
 db.exec(`
+PRAGMA busy_timeout=3000;
 PRAGMA journal_mode=WAL;
 PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT UNIQUE,pass TEXT,admin INTEGER DEFAULT 0,money INTEGER DEFAULT 5000000 CHECK(money>=0),mg INTEGER DEFAULT 0 CHECK(mg>=0),blocked INTEGER DEFAULT 0);
@@ -25,6 +26,14 @@ const check=(v,msg='درخواست نامعتبر است')=>{if(!v)throw new Ran
 const equal=(a,b)=>timingSafeEqual(Buffer.from(hash(a)),Buffer.from(hash(b)))
 const market=()=>get('SELECT * FROM market')
 const files={'/app':['index.html','text/html; charset=utf-8'],'/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],'/icon.png':['icon.png','image/png'],'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript'],'/copper.jpg':['copper.jpg','image/jpeg'],'/font.woff2':['font.woff2','font/woff2']}
+// Make startup fail before the first request if a build omitted a public asset.
+const assets = new Map()
+for(const [file] of Object.values(files)){
+ if(assets.has(file))continue
+ const bytes=readFileSync(new URL(file,import.meta.url))
+ if(!bytes.length)throw Error('Empty asset: '+file)
+ assets.set(file,bytes)
+}
 const limits=new Map()
 setInterval(()=>{limits.clear();run('DELETE FROM sessions WHERE expires<?',Date.now())},60000).unref()
 function state(user){
@@ -91,16 +100,27 @@ function mutate(op,b,u){
  check(run("UPDATE orders SET status='sent',tracking=? WHERE id=? AND status='pending'",b.tracking,b.id).changes)
  }else check(false)
 }
-http.createServer(async(req,res)=>{
+const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
  const send=(v,code=200)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(v))}
  try{
  const path=req.url.split('?')[0]
- if(path==='/health')return send(get('SELECT 1 AS ok'))
+ if(path==='/health'){
+  try{
+   const ready=market()
+   if(ready && ready.buy>=ready.sell && ready.sell>0 && ready.stock>=0)return send({ok:1})
+  }catch(e){console.error('Database readiness error',e.code)}
+  return send({ok:0},503)
+ }
+ if(path==='/app/' || path==='/index.html'){
+  const target=path==='/app/'?'/app':'/'
+  res.writeHead(308,{Location:target+req.url.slice(path.length)})
+  return res.end()
+ }
  if(Object.hasOwn(files,path)){
- const [file,type]=files[path];res.setHeader('Content-Type',type);return res.end(readFileSync(file))
+ const [file,type]=files[path];res.setHeader('Content-Type',type);return res.end(assets.get(file))
  }
  if(path!='/api'||req.method!=='POST'||req.headers['x-mabda']!=='1')return send({},404)
  let raw=''
@@ -143,4 +163,14 @@ http.createServer(async(req,res)=>{
  }catch(e){db.exec('ROLLBACK');throw e}
  send(state(current()))
  }catch(e){send({error:e instanceof RangeError?e.message:'درخواست پردازش نشد'},400)}
-}).listen(Number(env.PORT||3000),'0.0.0.0')
+})
+server.listen(Number(env.PORT||3000),'0.0.0.0',()=>{
+ console.log('Mabda listening on port',server.address().port)
+})
+function stop(){
+ const deadline=setTimeout(()=>process.exit(1),10000)
+ deadline.unref()
+ server.close(()=>{db.close();process.exit(0)})
+}
+process.once('SIGTERM',stop)
+process.once('SIGINT',stop)

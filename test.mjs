@@ -1,9 +1,25 @@
 import {spawn} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
+import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const invite=randomUUID(),pass=randomUUID(),PORT=19271
-const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT,ADMIN_PASSWORD:pass,INVITE_CODE:invite,DATA_DIR:mkdtempSync('/tmp/mabda-')},stdio:'inherit'})
+const dir=mkdtempSync('/tmp/mabda-')
+function start(){
+ return spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT,ADMIN_PASSWORD:pass,INVITE_CODE:invite,DATA_DIR:dir},stdio:'inherit'})
+}
+let server=start()
+async function ready(){
+ for(let i=0;i<60;i++){
+  if(server.exitCode!==null)break
+  try{
+   const r=await fetch(url+'/health')
+   if(r.ok&&(await r.json()).ok===1)return
+  }catch{}
+  await new Promise(r=>setTimeout(r,50))
+ }
+ assert.fail('Server did not become ready')
+}
 const url='http://127.0.0.1:'+PORT
 function client(){
  let cookie=''
@@ -16,7 +32,23 @@ function client(){
  }
 }
 try{
- for(let i=0;i<60;i++){try{await fetch(url+'/health');break}catch{await new Promise(r=>setTimeout(r,50))}}
+ await ready()
+ for(const path of ['/','/app','/app/','/index.html']){
+  const r=await fetch(url+path)
+  assert.equal(r.status,200)
+  assert.match(await r.text(),/src="\/app.js"/)
+ }
+ for(const path of ['/app.js','/manifest.webmanifest','/font.woff2','/icon.png','/copper.jpg']){
+  const r=await fetch(url+path)
+  assert.equal(r.status,200)
+  assert.ok((await r.arrayBuffer()).byteLength>0)
+ }
+ assert.equal((await fetch(url+'/data/market.db')).status,404)
+ const db=new DatabaseSync(dir+'/market.db')
+ db.exec('UPDATE market SET sell=buy+1')
+ assert.equal((await fetch(url+'/health')).status,503)
+ db.exec('UPDATE market SET sell=3470')
+ db.close()
  const u=client(),a=client(),v=client()
  await u('register',{name:'tester',invite,pass})
  await v('register',{name:'other',invite,pass})
@@ -25,6 +57,12 @@ try{
  const buy={kind:'buy',weight:100000,cost:354100,nonce:randomUUID()}
  await u('order',{...buy,cost:1},false)
  await Promise.all([u('order',buy),u('order',buy)])
+ assert.equal((await u('state')).user.mg,100000)
+ const stopped=new Promise(resolve=>server.once('exit',resolve))
+ server.kill('SIGTERM')
+ assert.equal(await stopped,0)
+ server=start()
+ await ready()
  assert.equal((await u('state')).user.mg,100000)
  const bar={kind:'convert',weight:100000,address:'test address',cost:130000,nonce:randomUUID()}
  const id=(await u('order',bar)).orders[0].id

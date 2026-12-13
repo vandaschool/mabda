@@ -1,1 +1,11 @@
-{"private":true,"engines":{"node":">=24"},"scripts":{"start":"node server.mjs","test":"node test.mjs"}}
+{
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test.mjs",
+    "verify:live": "node verify-live.mjs"
+  }
+}

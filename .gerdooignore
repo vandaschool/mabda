@@ -1,0 +1,8 @@
+.git
+.gerdoo
+.env*
+data
+node_modules
+demo.html
+hi
+خرید*.html
